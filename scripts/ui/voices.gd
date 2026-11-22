@@ -75,4 +75,7 @@ const LINES := {
 
 static func stream(text: String) -> AudioStream:
 	var id: StringName = LINES.get(text, &"")
-	return null if id == &"" else load("res://assets/voice/%s.mp3" % id)
+	if id == &"":
+		return null
+	var path := "res://assets/voice/%s.mp3" % id
+	return load(path) if ResourceLoader.exists(path) else null

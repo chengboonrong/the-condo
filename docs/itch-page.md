@@ -1,24 +1,22 @@
 # itch.io page
 
-Everything for the game's itch.io page, ready to paste. Nothing here has been posted: creating the page, uploading
-and publishing are the owner's steps. The page teases only, like the trailer: nothing from the moment the bedroom
+Copy for the game's itch.io page. The description and images tease the road and the flat: nothing from the moment the bedroom
 window becomes a door, no B-11-07, no ending names, nothing of his death and nothing of the penanggal in full. The
 gore is named in the content warning and nowhere else.
 
 ## Images
 
-`GODOT=<Godot 4.7.2> tools/itch.sh` renders them into `builds/itch/` (git-ignored), in a window.
-Run it again whenever the game's look changes.
+The jam media is in `builds/jam/itch/`. To regenerate it after a visual change, run
+`GODOT=<Godot 4.7.2> tools/itch.sh` in a window and copy the results from `builds/itch/`.
 
 | Field on *Edit game* | File |
 |---|---|
-| Cover image (630×500) | `builds/itch/cover.png`: the figure in the kitchen, in the phone light |
-| Screenshots | `builds/itch/screenshots/1-bus-stop.png` … `6-front-door.png` (1920×1080), in that order: the couple's car pulling in at the bus stop in the fog, the figure in the hallway, the slow car ahead from the back seat, the tap in the phone light, the clock at 11:47, the front door |
-| Gameplay video or trailer | The YouTube link, once the trailer is uploaded there (the file is in Drive, "The Condo trailer") |
+| Cover image (630×500) | `builds/jam/itch/cover.png` shows the figure in the kitchen, in the phone light |
+| Screenshots | Upload `builds/jam/itch/screenshots/1-bus-stop.png` through `6-front-door.png` in order. The first shows the couple's car pulling in at the bus stop in the fog. |
+| Gameplay video or trailer | Leave blank for the jam build |
 
-The page opens on the road, so a road shot leads; the cover is still the flat's (the figure in the kitchen), and the
-trailer is from before the road and needs re-shooting. The cover and the
-thumbnail show no gore (itch.io's guidelines ask for no explicit cover image, and shock images can get a page delisted
+The game opens on the road, so a road shot leads. The cover shows the figure in the kitchen. The cover and the
+screenshots show no gore (itch.io's guidelines ask for no explicit cover image, and shock images can get a page delisted
 from browse and search; see `docs/research/2026-11-06-gore-rules.md`).
 
 `tools/road_stills.sh <dir>` renders the road's 46 stills.
@@ -67,10 +65,11 @@ every ending (`ending_saved`, `ending_alive`,
 >
 > **Play**
 >
-> * In your browser, on a computer with a keyboard and mouse. Phones and tablets aren't supported.
-> * Fullscreen and headphones recommended.
-> * The macOS app isn't notarised, so macOS blocks it the first time: open System Settings › Privacy & Security and
->   click Open Anyway (on macOS 14 and earlier, right-click the app and choose Open).
+> * Download the Windows (x64) or macOS (Apple silicon or Intel) ZIP, unzip it and open 11-47PM.
+> * The macOS app is ad hoc signed. If macOS blocks the first launch, open System Settings › Privacy & Security
+>   and choose Open Anyway.
+> * Play with a keyboard and mouse. Headphones recommended.
+> * Dialogue is shown in subtitles. The jam build has sound effects and ambience.
 >
 > **Controls**
 >
@@ -87,25 +86,18 @@ every ending (`ending_saved`, `ending_alive`,
 >
 > **Credits:** made by Chris Cheng in Godot 4.7. The rooms and the road are built in code, the objects, the car and
 > the people in Blender from scripts, and the sounds are synthesised in code, except seven cut from public-domain (CC0)
-> recordings by Joseph Sardin (BigSoundBank), Daphne_in_Wonderland and chiliwau (Freesound). The voices were generated with mesolitica/Malaysian-Podcast-Dia-1.6B, in its
-> own voices. The clock's numerals use the Inter font (SIL Open Font License 1.1). Source code (MIT licence): https://github.com/chengboonrong/the-condo
-
-The macOS line goes only if the macOS app is uploaded. The Windows and Linux builds have never been run, so they
-stay off the page until someone has run them.
+> recordings by Joseph Sardin (BigSoundBank), Daphne_in_Wonderland and chiliwau (Freesound). The clock's numerals use
+> the Inter font (SIL Open Font License 1.1). Godot licence: https://godotengine.org/license
+> Source code (MIT licence): https://github.com/chengboonrong/the-condo
 
 ## Settings on *Edit game*
 
 | Setting | Value | Why |
 |---|---|---|
-| Kind of project | HTML | Played in the browser |
-| Uploads | A zip of `builds/web/` (`index.html` at its root), marked *This file will be played in the browser* | 9 files, about 46 MB: inside itch.io's limits (1,000 files, 500 MB). Export it again from the branch that ships first (`tools/export.sh`) |
-| Viewport dimensions | 1280 × 720 | The size the soft filter was set for (360 lines at 720 px, `docs/architecture.md`, Look); below 675 px tall it switches itself off |
-| Fullscreen button | On | |
-| Mobile friendly | Off | Keyboard and mouse only |
-| Automatically start on page load | Off | Click to start, so the sound isn't a surprise |
-| SharedArrayBuffer support | Off | The web build has no threads |
+| Kind of project | Downloadable | Windows and macOS are the jam platforms. |
+| Uploads | Windows and macOS ZIPs under `builds/jam/`, each tagged for its platform | The jam exports exclude generated voices and the ZIPs include licence notices. |
 | Release status | Released | The jam build |
-| Pricing | No payments | The trailer says "Play free in your browser" |
+| Pricing | No payments | Free downloads |
 | Genre | Horror | |
 | Tags | horror, gore, psychological-horror, first-person, atmospheric, exploration, 3d, godot, malaysia, singleplayer | itch.io allows 10, so `short` made way for `gore`, which is accurate now. The owner can swap. Never `porn`, `adult`, `hentai`, `erotic` or `sex` (itch.io's UK restriction reads them together with the sensitive-content setting) |
 | Average session | Set after a real playthrough | Only bots have played it: the keeper bot takes 538 s (9.0 minutes) to finish the road, and the flat 5 to 20 minutes (sim time, `docs/playthroughs.md`). Nobody has timed a person yet |
@@ -126,8 +118,7 @@ owner's to word. The facts:
   and the code that synthesises the sounds (seven are cut from CC0 recordings, not generated).
 * The in-game text (the dialogue and the captions) and this page's text were drafted with it. Every commit in the
   repository carries its co-author line.
-* The spoken lines were generated with a voice model, mesolitica/Malaysian-Podcast-Dia-1.6B, in its own voices
-  (no real person's), each take checked with a speech recogniser (README, Licence).
+* Generated voices were used in development. The jam builds exclude those recordings and show the dialogue in subtitles.
 * No image, video, 3D or music generator was used, as far as the repository shows (every model has its Blender
   script, every sound its line in `tools/gen_audio.py`). Yours to confirm.
 
@@ -136,8 +127,8 @@ owner's to word. The facts:
 * Decide the *Has sensitive content* box, and the tags (see the table above). The README already carries the content
   warning that GitHub's policy asks for, and has no gore image; keep gore out of the repository's social preview and
   avatar too.
-* Re-shoot the trailer for the road (see Images above).
 * The public repository is https://github.com/chengboonrong/the-condo. Push the final game to it before
   2026-12-01 13:37 PST (the jam's rule).
-* Upload the trailer to YouTube and paste the link.
-* Re-export the web build from the branch that ships, and retake the images if the look has changed since.
+* Verify the Windows and macOS ZIPs on the draft page. Check startup, mouse capture, pause and resume, sound,
+  a retry, and the road-to-flat transition on the advertised platforms. Time a first-time player through an ending.
+* Publish the game page, submit it through Game Off 2026 with the public GitHub URL, and check the entry while signed out.
