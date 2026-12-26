@@ -26,6 +26,22 @@ func test_home_sounds_play_and_loop_in_act_one() -> bool:
 	return true
 
 
+func test_his_steps_and_the_visitors_stay_distinct_when_interleaved() -> bool:
+	var main := await _main()
+	var audio: AudioDirector = main.audio
+	var last := {}
+	for i in 8:
+		for id: StringName in [&"player_step", &"footstep"]:
+			var bank := AudioDirector.STEPS if id == &"player_step" else AudioDirector.VISITOR_STEPS
+			var p := audio._pool[audio._next]
+			EventBus.sound_requested.emit(id, main.player.global_position, -15.0)
+			check(bank.has(p.stream), "%s uses its own shoe" % id)
+			check(p.stream != last.get(id), "%s varies each stride" % id)
+			last[id] = p.stream
+	main.queue_free()
+	return true
+
+
 func test_a_bed_fades_out_it_never_cuts() -> bool:
 	var main := await _main()
 	var tv: AudioStreamPlayer3D = main.audio.beds[&"tv"]

@@ -451,7 +451,7 @@ effect in the game is still sent: it marks a moment for the tests, the bots and 
 | `insects_stop` | Mission 4 | the insects' loop stops |
 | `thump`, `her_on_roof` | Mission 4, three thumps; she lands at the first | the roof thump sounds and his view shakes a little; she hangs over the roof |
 | `mei_reaches_door` | Mission 4, after he answers the voice | Mei turns to her door |
-| `doors_locked` | Mission 4, when he uses the lock | the lock's clunk (`car_door_close`, played at −14 dB at the lock, 0.78 m from his eyes) and the caption "[The doors lock]" |
+| `doors_locked` | Mission 4, when he uses the lock | the lock's clunk (`car_lock`, played at −14 dB at the lock, 0.78 m from his eyes) and the caption "[The doors lock]" |
 | `mei_door_cracked` | Mission 4, if he did not stop Mei | her door opens a little and is slapped shut: heard only |
 | `door_cracked` | Mission 4, if he opens his door | his door opens a hand's width and is slapped shut; he dies |
 | `knock_window` | Mission 4, three times | a knock on Mei's window |
@@ -664,6 +664,19 @@ Two rules keep the decor from breaking the game:
 
 ## Audio levels
 
+The post-jam sound pass uses the project's deterministic Python generator. All 25 new or replaced WAVs
+are original, nonmusical synthesis under the project licence. The seven CC0 cuts and the existing road
+intercom mix that uses the engine recording are unchanged. No new recordings or speech were used.
+
+The player's tile and asphalt steps and the approaching steps each have four takes at 22.05 kHz.
+Successive steps from one walker cannot pick the same take. Each impact stays at its source in the world.
+The phone button follows the player with a single non-positional voice and a lower pitch when switched off.
+The intercom's pair of pulses ends before the trailer line at 0.9 s. In play, ending the phone event
+also stops a ring already in progress. The replay interval and both story calls are unchanged.
+
+A hard limiter on Master catches overlapping transients at −4.5 dBFS before the volume slider
+(−6.44 dBFS at its default 0.8). Zero mutes the bus. The table gives nominal levels before limiting.
+
 Measured from the files (`assets/audio/`, the loudest 100 ms) plus the volume each is played at. "Heard at" is the
 level 3 m from him, the players' unit size, where distance adds and takes away nothing. Scares sit at the top, the
 player's own noise near the bottom, beds underneath.
@@ -686,11 +699,11 @@ same level, its power shared between the ears, so one held at the cap is heard a
 | Sound | File | Played at | Heard at |
 |---|---|---|---|
 | Stinger (silhouette seen) | −8.8 dB | 0 dB | −8.8 dB |
-| Intercom ring | −8.2 | −2 | −10.2 |
+| Intercom ring | −17.0 | −2 | −19.0 |
 | Lift ding (ending) | −10.7 | 0 | −10.7 |
-| Knock or thump ×3 after the intercom's call, while he is at the front door (story) † | −14.7 / −14.6 | +8 | −11.7 / −11.6 |
-| Door slam | −11.8 | 0 | −11.8 |
-| Knock ×3 (story) | −14.7 | +2 / +3 | −12.7 / −11.7 |
+| Knock or thump ×3 after the intercom's call, while he is at the front door (story) † | −14.6 | +8 | −11.6 |
+| Door slam | −15.0 | 0 | −15.0 |
+| Knock ×3 (story) | −14.6 | +2 / +3 | −12.6 / −11.6 |
 | Thump ×3 (the bedroom wall and the knock back at DOWNSTAIRS, after the road) | −14.6 | +2 / 0 (the beacon) | −12.6 / −14.6 |
 | Car door shut (the road) † | −17.0 | 0 | −14.0 |
 | Lorry passing in the other lane (the road) † | −17.0 | 0 (no effect: see †) | −14.0 |
@@ -707,9 +720,9 @@ same level, its power shared between the ears, so one held at the cap is heard a
 | Engine dying (the road, in his head, so it rides with the car: `RoadAudio.play_here`) | −17.0 | 0 | −17.0 |
 | The voice behind him on the walk (the road) | −17.4 | 0 | −17.4 |
 | Phone ringing on the table (the road, loop: one ring) | −19.0 | 0 | −19.0 |
-| Car lock's clunk (the road: `car_door_close` at the lock, 0.78 m from his eyes, for `doors_locked`) | −17.0 | −14 | −19.3 at the lock (−31.0 at 3 m) |
+| Car lock's clunk (`car_lock`, 0.78 m from his eyes) | −19.0 | −14 | −21.3 at the lock (−33.0 at 3 m) |
 | Car door opened (the road) † | −23.0 | 0 | −20.0 |
-| Door closing | −20.6 | 0 | −20.6 |
+| Door closing | −21.0 | 0 | −21.0 |
 | Lorry's air brakes as it pulls up (the road) | −21.0 | 0 | −21.0 |
 | Starter cranking ×2 (the road) | −19.0 | −2 | −21.0 |
 | Intercom's last call, wind and the idling engine (after the road) | −22.0 | 0 | −22.0 |
@@ -720,10 +733,10 @@ same level, its power shared between the ears, so one held at the cap is heard a
 | Lorry's diesel idling (the road, loop: 60 firings) | −20.0 | −4 | −24.0 |
 | The neighbour's rattle in the doorway (the flat, acts 3 and 4: `EntityController.RATTLE_DB`) | −27.0 | +12 | −24.0, at the cap (file + 3) out to 8.5 m |
 | Her wet flap and her breath as she comes for his face (a death, on the road and in the flat) † | −27.0 | 0 | −24.0 |
-| Footsteps that aren't yours | −19.8 to −15.9 | −10 → −2 | −30 to −18, getting closer |
-| Your footsteps (walk / sprint / crouch) | −19.8 to −15.9 | −15 / −10 / −22 | about −33 / −28 / −40 |
-| Your footsteps on asphalt (the road: walk / sprint / crouch) | −20.7 to −17.8 | −15 / −10 / −22 | about −34 / −29 / −41 |
-| Light switch, phone light | −24 (RMS) | −8 / −18 | −32 / −42 |
+| Footsteps that aren't yours | −18.0 | −10 → −2 or −16 → −5 in the corridor | −28 → −20 or −34 → −23 |
+| Your footsteps (walk / sprint / crouch) | −19.0 | −15 / −10 / −22 | −34 / −29 / −41 |
+| Your footsteps on asphalt (the road: walk / sprint / crouch) | −19.5 | −15 / −10 / −22 | −34.5 / −29.5 / −41.5 |
+| Light switch, phone button | −26 / −27 | −8 / −11 | −34 / −38 |
 | Her wet flap elsewhere, her breath (the road) | −27.0 | 0 | −27.0 |
 | Her drip (the road) | −28.0 | 0 | −28.0 |
 | Indicator (the road, loop: one flash) | −24.0 | −5 | −29.0 |
@@ -740,8 +753,7 @@ same level, its power shared between the ears, so one held at the cap is heard a
 The rows marked ※ are set by how loud they sound, not by this table's measure. The door is a recording now (README,
 Licence), its hinge's grinding higher (2 to 6 kHz) than the synthesised creak it replaced, so at the same loudest 100 ms
 it is 4.4 LU louder, K-weighted (the loudest 400 ms: the file −12.6 LUFS, the old one −10.0 at 6.9 dB more). At −8 and
-−1 they sound as the old door did at −11 and −4: the player's 4.2 LU under the slam (−16.4 LUFS), the event's 2.8 over
-it.
+−1 they sound as the old door did at −11 and −4.
 
 The rows marked "the road" are the road down's sounds (`tools/gen_audio.py` prints each file's level as it makes it).
 Their file levels are measured from the files. "Played at" is what the game plays them at, and all of them are played
@@ -756,10 +768,14 @@ than the single knock (−14.6) and none is a sting. Close to his head the † r
 passing (−14.0) by 0.6 dB, while the roof thump (−15.5) and the
 window knock (−16.0) stay under it. Seven of them are seamless loops, imported with `edit/loop_mode=2` and only ever started and stopped with `RoadAudio.set_loop`: the four `_loop` files, the
 indicator (one flash, 0.667 s, 90 flashes a minute), the phone (one ring, 2.1 s, ending in a pause) and the lorry's idle
-(2 s). The rest play once. Eleven of them (both engine loops, the wind, the rev, the lorry passing, idling and braking,
-the sputter, the crank, her breath and the phone) are saved at 22.05 kHz, because the pack is charged by the second of
-audio: at 44.1 kHz less than 0.05% of the power of all but the lorry is above 8 kHz, and the lorry loses about 1.3% of
+(2 s). The rest play once. The four asphalt steps and eleven other sounds (both engine loops, the wind, the rev, the lorry passing, idling and braking,
+the sputter, the crank, her breath and the phone) are saved at 22.05 kHz to keep the download small.
+The lorry loses about 1.3% of
 its power above 11 kHz (its tyre hiss). The insects are saved at 44.1 kHz because 13% of their power is above 11 kHz.
+
+**Jam build measurements.** The following calculations through the death sequence document the original
+mix at `c1288c7`. They predate the limiter and changes to the lock, steps, rattle, knocks and thumps.
+Their peaks and masking margins are historical.
 
 **The key sounds.** The real-play recording of 2026-11-07 had four key sounds under 10 dB over their beds (level: the
 loudest 50 ms RMS from the cue to 2 s on; bed: the RMS of the second before it, so a duck counts only if it is already
@@ -895,7 +911,7 @@ where each moment is heard; it is not a bound for every place, and for the thump
     the card and `AudioDirector.silence` stop the beds in the same frame the breath starts, so it is a breath and the
     tail of a flap: 0.452, −6.9 dBFS, 0.8 dB inside the limit.
 
-The rows marked "after the road" are the flat's own sounds that the road changes (`bridge_sounds()` in `tools/gen_audio.py`).
+**Present-day playback.** The rows marked "after the road" are the flat's own sounds that the road changes (`bridge_sounds()` in `tools/gen_audio.py`).
 The thumps are `thump_roof`'s body at knock3's timing and the knock's level, so the story's bedroom knocks are the roof's
 thumps; the front door's knocks stay knocks. The intercom's call is 3 s of wind and the road's engine through a 300 to
 3400 Hz door speaker, saved at 22.05 kHz.

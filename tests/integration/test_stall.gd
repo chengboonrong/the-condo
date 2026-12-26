@@ -164,7 +164,7 @@ func test_the_road_plays_the_car_dying() -> bool:
 	EventBus.road_cue.emit(&"doors_locked")
 	EventBus.subtitle_requested.disconnect(_on_caption)
 	eq(_caption, "[The doors lock]", "and it is captioned")
-	eq([_last[0], _last[2]], [&"car_door_close", -14.0], "locking the doors clunks, quietly")
+	eq([_last[0], _last[2]], [&"car_lock", -14.0], "the lock has its own clunk, quieter than the door")
 	near((_last[1] as Vector3).distance_to(road.car.lock.global_position), 0.0, 0.001, "at the lock")
 	EventBus.road_cue.emit(&"door_cracked")
 	var opened := 0.0

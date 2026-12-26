@@ -19,6 +19,7 @@ const SEAT_EYE := 0.64  # seated: his eyes this far above the seat's H-point
 @onready var phone_light: SpotLight3D = $Head/Camera3D/PhoneLight
 @onready var interaction: InteractionSystem = $Head/Camera3D/InteractionSystem
 @onready var shape: CollisionShape3D = $CollisionShape3D
+@onready var _button := AudioStreamPlayer.new()
 
 var input_enabled := true
 ## Tests and the benchmark drive the player through this instead of the keyboard (x = strafe, y = forward).
@@ -36,6 +37,10 @@ var _stood_in: Node  # where he stood before he sat; null while he stands
 func _ready() -> void:
 	_apply_height(STAND_HEIGHT)
 	phone_light.visible = false
+	# In his hand in both scenes. A positional player at the camera hits max_db even at -18 dB.
+	_button.stream = preload("res://assets/audio/phone_button.wav")
+	_button.volume_db = -11.0
+	add_child(_button)
 	Settings.changed.connect(_apply_settings)
 	_apply_settings()
 
@@ -73,7 +78,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func toggle_phone_light() -> void:
 	phone_light.visible = not phone_light.visible
-	EventBus.sound_requested.emit(&"switch", camera.global_position, -18.0)
+	_button.pitch_scale = 1.0 if phone_light.visible else 0.84
+	_button.play()
 
 
 func is_phone_light_on() -> bool:

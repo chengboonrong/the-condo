@@ -27,6 +27,10 @@ const STEPS := [
 	preload("res://assets/audio/footstep_1.wav"), preload("res://assets/audio/footstep_2.wav"),
 	preload("res://assets/audio/footstep_3.wav"), preload("res://assets/audio/footstep_4.wav"),
 ]
+const VISITOR_STEPS := [
+	preload("res://assets/audio/visitor_step_1.wav"), preload("res://assets/audio/visitor_step_2.wav"),
+	preload("res://assets/audio/visitor_step_3.wav"), preload("res://assets/audio/visitor_step_4.wav"),
+]
 const POOL_SIZE := 14
 ## The neighbour's rattle must be heard from anywhere in his room (docs/architecture.md, "Audio levels"): while he has
 ## time to turn, the drone, the corridor's hums and the running tap duck by DUCK dB, in over DUCK_IN seconds and out
@@ -55,6 +59,7 @@ var builder: ApartmentBuilder  # the fan's blades slow with its sound
 
 var _pool: Array[AudioStreamPlayer3D] = []
 var _next := 0
+var _last_step: Dictionary = {}
 var _rng := RandomNumberGenerator.new()  # presentation only
 var _drone: AudioStreamPlayer
 var _tap: AudioStreamPlayer3D
@@ -103,6 +108,7 @@ func _ready() -> void:
 		p.play()
 		beds[id] = p
 	EventBus.sound_requested.connect(play_at)
+	EventBus.horror_event_finished.connect(_on_event_finished)
 	EventBus.variant_changed.connect(_on_variant)
 	EventBus.beds_duck_requested.connect(_on_duck)
 	EventBus.ending_reached.connect(_on_ending)
@@ -116,10 +122,22 @@ func silence() -> void:
 			p.stop()
 
 
+func _on_event_finished(id: StringName, _result: StringName) -> void:
+	if id == &"phone_ring":
+		for p in _pool:
+			if p.stream == SOUNDS[&"intercom_ring"]:
+				p.stop()
+
+
 func play_at(sound_id: StringName, pos: Vector3, volume_db: float) -> void:
 	var stream: AudioStream
-	if sound_id == &"footstep" or sound_id == &"player_step":
-		stream = STEPS[_rng.randi() % STEPS.size()]
+	var step := sound_id == &"footstep" or sound_id == &"player_step"
+	if step:
+		var bank := STEPS if sound_id == &"player_step" else VISITOR_STEPS
+		var last: int = _last_step.get(sound_id, -1)
+		var index := (last + _rng.randi_range(1, bank.size() if last < 0 else bank.size() - 1)) % bank.size()
+		_last_step[sound_id] = index
+		stream = bank[index]
 	else:
 		stream = SOUNDS.get(sound_id)
 	if stream == null:
@@ -130,7 +148,7 @@ func play_at(sound_id: StringName, pos: Vector3, volume_db: float) -> void:
 	p.stream = stream
 	p.global_position = pos
 	p.volume_db = volume_db
-	p.pitch_scale = _rng.randf_range(0.94, 1.06) if sound_id == &"footstep" or sound_id == &"player_step" else 1.0
+	p.pitch_scale = _rng.randf_range(0.94, 1.06) if step or sound_id == &"wet_flap" else 1.0
 	p.play()
 
 

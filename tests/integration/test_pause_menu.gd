@@ -60,6 +60,13 @@ func test_settings_change_the_game_and_persist() -> bool:
 	var main := await _main()
 	var menu: PauseMenu = main.pause
 	menu.open()
+	var volume: HSlider = menu.find_child("master_volume", true, false)
+	volume.value = 0.0
+	check(AudioServer.is_bus_mute(0), "zero mutes the whole mix")
+	volume.value = 0.5
+	check(not AudioServer.is_bus_mute(0), "raising the slider unmutes it")
+	near(AudioServer.get_bus_volume_db(0), linear_to_db(0.5), 0.001, "volume returns at the chosen level")
+	volume.value = Settings.DEFAULTS["master_volume"]
 	var brightness: HSlider = menu.find_child("brightness", true, false)
 	brightness.value = 1.4
 	near(main.builder.environment.tonemap_exposure, 1.4, 0.001, "brightness sets the exposure")

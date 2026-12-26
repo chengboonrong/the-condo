@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes every sound in assets/audio/ (stdlib only, deterministic). Run: python3 tools/gen_audio.py
 
-All but seven are synthesised here: they are original and carry the project licence. The seven (the flat's door
+All but seven are synthesised here. They are original and carry the project licence. The seven (the flat's door
 opening, the car door opening, the starter, the engine dying, the engine cruising, its rev at the overtake and the slow
 car's old engine) are cut from CC0 recordings in art/sounds/vendor/ (SOURCE.md).
 """
@@ -84,30 +84,95 @@ def save(name, x, peak=0.9):
     write(name, normalize(x, peak))
 
 
-def knock(pitch=1.0, strength=1.0):
-    n = int(0.28 * SR)
-    body = [
-        math.sin(2 * math.pi * 95 * pitch * i / SR) * 0.9 + math.sin(2 * math.pi * 210 * pitch * i / SR) * 0.4
-        for i in range(n)
-    ]
-    body = [b * e for b, e in zip(body, env_exp(n, 0.045))]
-    click = lowpass(noise(0.02), 2500)
-    click = [c * e for c, e in zip(click, env_exp(len(click), 0.004))]
-    return gain(mix(body, gain(click, 1.6)), strength)
+def modes(sec, partials, pitch=1.0):
+    """Free vibration after a strike. Each mode has its own frequency, decay time and coupling."""
+    return mix(*(tone(f * pitch, sec, decay, weight) for f, decay, weight in partials))
 
 
-def footstep(seed):
+def contact(x, cutoff, drive=1.4):
+    """Damp the very top, remove DC and round the crest before setting the 100 ms level."""
+    body = highpass(lowpass(x, cutoff), 42)
+    return fade([math.tanh(s) for s in normalize(body, drive)], 0.0008, 0.022)
+
+
+def knock(seed, pitch):
+    """Knuckles into plaster over a hollow partition. The wall speaks after the knuckle has left it."""
     r = random.Random(seed)
-    thud = lowpass(noise(0.16), 300 + r.uniform(-60, 60))
-    thud = [s * e for s, e in zip(thud, env_exp(len(thud), 0.035))]
-    scuff = highpass(lowpass(noise(0.12), 3000), 600)
-    scuff = [s * e * 0.25 for s, e in zip(scuff, env_exp(len(scuff), 0.03))]
-    return mix(gain(thud, 3.0), at(scuff, 0.02, 0.16))
+    wall = modes(0.34, [(111, 0.060, 0.55), (193, 0.042, 0.71), (326, 0.03, 0.39), (574, 0.022, 0.31),
+                        (911, 0.012, 0.21)], pitch)
+    put(wall, puff(r, 0.18, 620, 0.028), 0, 2.6)
+    put(wall, tick(r, 0.03, 790, 3700, 0.004), 0.001, 1.4)
+    put(wall, lowpass(wall, 960), 0.023, 0.22)  # first reflection from the far wall
+    return contact(wall, 3400, 2.1)
 
 
-def thud(sec, cutoff, decay):
-    x = lowpass(noise(sec), cutoff)
-    return [s * e for s, e in zip(x, env_exp(len(x), decay))]
+def footstep(seed, surface):
+    """One shoe rolling from heel to ball. Grit shifts on the road. In the flat the visitor has a hard,
+    dragging heel with a longer reflection, distinct even when the player is walking too."""
+    r = random.Random(seed)
+    visitor, road = surface == "visitor", surface == "road"
+    out = silence(0.31)
+    toe = r.uniform(0.082, 0.122) if visitor else r.uniform(0.054, 0.088)
+    for t, weight in [(0, 1.0), (toe, r.uniform(0.42, 0.72))]:
+        put(out, puff(r, 0.165, r.uniform(190, 310), 0.032), t, weight * 3.2)
+        put(out, tone(r.uniform(82, 120), 0.15, 0.027), t, weight * 0.24)
+        put(out, tick(r, 0.06, 580, 2600, 0.014), t, weight * 0.41)
+    if visitor:
+        heel = modes(0.24, [(241, 0.033, 0.36), (552, 0.027, 0.25), (1263, 0.012, 0.24)], r.uniform(0.96, 1.04))
+        put(out, heel, 0.003)
+        put(out, tick(r, 0.02, 900, 4900, 0.004), 0.002, 1.2)
+    # A scuff is many short contacts, scattered pebbles or a continuous brush across tile.
+    for _ in range(14 if road else 32):
+        t = r.uniform(0.012, toe + (0.11 if visitor else 0.068))
+        grain = tick(r, 0.026, 1300, r.uniform(2600, 5400), 0.003 if road else 0.009)
+        put(out, grain, t, r.uniform(0.22, 0.67) if road else r.uniform(0.045, 0.14))
+    if not road:
+        put(out, lowpass(out, 2100), 0.041 if visitor else 0.016, 0.34 if visitor else 0.19)
+    return contact(out, 4800 if road else 3300)
+
+
+def latch(seed, pitch=1.0):
+    """A small spring snaps back against a plastic housing."""
+    r = random.Random(seed)
+    out = silence(0.105)
+    for t, g in [(0, 1.0), (0.014, 0.63)]:
+        put(out, tick(r, 0.036, 950, 4900, 0.004), t, g)
+        put(out, modes(0.08, [(441, 0.010, 0.22), (1181, 0.008, 0.24), (2790, 0.005, 0.13)], pitch), t, g)
+    return out
+
+
+def car_lock():
+    """Roof switch, a short actuator run and the lock pins bottoming out a few ms apart."""
+    r = random.Random(1340)
+    out = silence(0.32)
+    put(out, latch(1341), 0, 0.88)
+    motor = mix(tone(228, 0.16), tone(498, 0.16, amp=.43), gain(puff(r, 0.16, 1600, 0.12), 3))
+    motor = varispeed(motor, lambda t: 0.89 + 0.23 * math.sin(t * 21))
+    put(out, fade(motor, 0.025, 0.021), 0.014, 0.090)
+    for t, g in [(0.141, 1.0), (0.179, 0.67)]:
+        put(out, latch(1342, 0.65), t, g)
+        put(out, puff(r, 0.145, 510, 0.024), t, g * 2)
+        put(out, modes(0.18, [(127, 0.030, 0.48), (281, 0.024, 0.33), (739, 0.013, 0.25)]), t, g)
+    return contact(out, 4100, 1.9)
+
+
+def intercom_ring():
+    """A cheap entry buzzer chattering in its case. Two short pulses clear the trailer's line at 0.9 s."""
+    r = random.Random(1343)
+    out = silence(0.89)
+    for start, length, level in [(0, 0.32, 1), (0.424, 0.36, 0.86)]:
+        put(out, latch(1344, 0.79), start, 0.45)
+        t = 0.0
+        while t < length:
+            # A moving armature hits a plate every half-cycle on 50 Hz mains.
+            plate = modes(0.07, [(398, 0.010, 0.24), (894, 0.016, 0.62), (1135, 0.011, 0.29), (1852, 0.008, 0.15)])
+            put(plate, tick(r, 0.012, 1200, 3000, 0.003), 0, 0.46)
+            put(out, plate, start + t, level * min(1, t / 0.026, (length - t) / 0.049) * r.uniform(0.57, 1))
+            t += r.uniform(0.0097, 0.0103)
+        for j in range(4):
+            reed = tone(1070, 0.055, 0.030)
+            put(out, fade(reed, 0.006, 0.01), start + 0.023 + 0.075 * j, level * 0.51)
+    return contact(out, 2900)
 
 
 def tone(freq, sec, decay=None, amp=1.0):
@@ -134,11 +199,11 @@ def loopable(x, xfade=0.5):
 
 
 # ---- The road down (docs/superpowers/specs/2026-11-06-the-road-down-design.md) -------------------------------------
-# Each sound has its own Random (never the module's rng or thud(), which uses it), so the files above never
+# Each sound has its own Random (never the module's rng), so the files above never
 # change. They are saved with save_db(): the loudest 100 ms is set on purpose, the same figure docs/architecture.md's
 # audio table lists, and nothing is louder than the flat's knock.
 
-KNOCK_DB = -14.6  # knock1 (the flat's quietest knock); no road sound's loudest 100 ms is above it
+KNOCK_DB = -14.6  # knock1; no road sound's loudest 100 ms is above it
 HALF_TAPS = 25
 FC = 9500 / SR  # cutoff, in cycles per sample
 HALF_FIR = [  # a Hann-windowed sinc low-pass, normalised: what halves the sample rate cleanly
@@ -149,8 +214,7 @@ HALF_FIR = [h / sum(HALF_FIR) for h in HALF_FIR]
 
 
 def halve(x, loop=False):
-    """Halves the sample rate (low-pass, then every other sample). A loop is filtered round its join so it stays
-    seamless. The caller halves a road sound that has nothing above 8 kHz (save_db's half): QOA costs bytes per second."""
+    """Low-pass and decimate for compact QOA imports. Filter loops around the join to keep them seamless."""
     n, half = len(x), HALF_TAPS // 2
     if loop:
         return [sum(h * x[(i + m - half) % n] for m, h in enumerate(HALF_FIR)) for i in range(0, n, 2)]
@@ -253,18 +317,6 @@ def car_door_close():
     return fade(out, 0.002, 0.05)
 
 
-def road_step(seed):
-    """A shoe on asphalt: a heel thud, a hard tick, and grit scattered after it."""
-    r = random.Random(seed)
-    out = [0.0] * int(0.2 * SR)
-    put(out, puff(r, 0.16, 360 + r.uniform(-60, 60), 0.03), 0.0, 3.0)
-    put(out, tick(r, 0.012, 1200, 4200, 0.003), 0.0, 0.9)
-    grain = tick(r, 0.012, 2000, 6000, 0.002)
-    for _ in range(r.randint(5, 9)):
-        put(out, grain, r.uniform(0.012, 0.11), r.uniform(0.15, 0.5))
-    return out
-
-
 def lorry_pass():
     """A loaded lorry passing in the other lane, from inside our car, in 3.2 s. Closest at 1.5 s. It closes at
     26 m/s from 4 m off, so its diesel drops about 14 % in pitch as it passes (Doppler) and everything swells and
@@ -324,24 +376,31 @@ def insects_loop():
     return mix(out, gain(floor, 0.1))
 
 
-def thump_roof():
-    """Something heavy landing on the roof, heard from inside: a low boom, the panel's ringing and a settling."""
-    r = random.Random(1309)
-    out = [0.0] * int(0.9 * SR)
-    put(out, mix(tone(80, 0.6, 0.09), tone(160, 0.5, 0.07, 0.8), tone(245, 0.4, 0.08, 0.6), tone(380, 0.3, 0.05, 0.4),
-                 gain(puff(r, 0.05, 600, 0.012), 2.0)), 0.0)
-    put(out, mix(tone(70, 0.4, 0.07), puff(r, 0.1, 350, 0.03)), 0.19, 0.3)
-    return fade(highpass(lowpass(out, 1000), 35), 0.003, 0.15)
+def thump_roof(seed=1309):
+    """A dent flexes back above the listener. The roof lining muffles the strike, then the trim chatters."""
+    r = random.Random(seed)
+    out = silence(0.90)
+    put(out, puff(r, 0.28, 310, 0.056), 0, 3.5)
+    put(out, tick(r, 0.09, 610, 2300, 0.014), 0.003, 1.2)
+    skin = modes(0.55, [(79, 0.092, 0.76), (137, 0.068, 0.54), (221, 0.051, 0.4),
+                       (373, 0.037, 0.35), (522, 0.025, 0.16)], r.uniform(0.97, 1.03))
+    put(out, varispeed(skin, lambda t: 0.91 + 0.32 * math.exp(-t / 0.042)), 0.002)
+    put(out, lowpass(skin, 340), r.uniform(0.11, 0.16), -.29)
+    for t in (0.038, 0.063, 0.153, 0.177, 0.241):
+        put(out, tick(r, 0.039, 550, 3100, 0.008), t, r.uniform(0.18, 0.48))
+    return contact(out, 2100, 2.3)
 
 
 def knock_glass():
-    """A knuckle on a car window pane from outside: a ringing 740 Hz pane, its overtone, the frame's rattle and
-    the tick of the knuckle."""
+    """A fingertip against the side window. Broad pane modes and a dull kick through the rubber channel."""
     r = random.Random(1310)
-    out = [0.0] * int(0.4 * SR)
-    put(out, mix(tone(740, 0.25, 0.025), tone(1480, 0.12, 0.012, 0.4), tone(310, 0.2, 0.03, 0.3)), 0.0)
-    put(out, tick(r, 0.012, 1800, 4500, 0.0025), 0.0, 1.2)
-    return fade(out, 0.001, 0.08)
+    pane = modes(0.40, [(217, 0.033, 0.24), (398, 0.027, 0.38), (713, 0.036, 0.65), (1133, 0.025, 0.41),
+                       (1915, 0.012, 0.32), (2963, 0.008, 0.27)])
+    put(pane, tick(r, 0.04, 820, 5600, 0.005), 0, 1.9)
+    put(pane, puff(r, 0.18, 590, 0.025), 0.008, 1.92)
+    put(pane, lowpass(pane, 2600), 0.009, 0.23)
+    put(pane, tick(r, 0.038, 550, 3000, 0.007), 0.048, 0.39)
+    return contact(pane, 5200, 1.35)
 
 
 def wet_flap():
@@ -375,32 +434,39 @@ def drip():
     return fade(out, 0.001, 0.15)
 
 
+def resonance(x, freq, decay):
+    """Let noisy air excite a short, damped cavity. The poles are a conjugate pair below unit radius."""
+    radius = math.exp(-1 / (decay * SR))
+    a, b = 2 * radius * math.cos(math.tau * freq / SR), radius * radius
+    y, prev, out = 0, 0, []
+    for s in x:
+        prev, y = y, s + a * y - b * prev
+        out.append(y)
+    return normalize(out)
+
+
 def rattle():
-    """Her breath, wet in the throat: one breath in, one out, the second rougher, each bubbling. Slow in and out,
-    low and quiet: no sting."""
+    """Two constricted air currents, in then out. The wet obstruction flutters irregularly on the outflow."""
     r = random.Random(1314)
-    L = 2.2
-    n = int(L * SR)
-    air = highpass(lowpass(noise(L, r), 1100), 300)
-
-    def breath(t):  # in over 0.1-1.0 s (soft), out over 1.15-2.05 s (rougher)
-        if 0.1 <= t < 1.0:
-            return 0.6 * math.sin(math.pi * (t - 0.1) / 0.9) ** 2
-        if 1.15 <= t < 2.05:
-            return math.sin(math.pi * (t - 1.15) / 0.9) ** 2
-        return 0.05
-
-    out = [air[i] * breath(i / SR) * (0.55 + 0.45 * math.sin(2 * math.pi * (26 + 6 * math.sin(2 * math.pi * 0.7 * i / SR)) * i / SR))
-            for i in range(n)]
-    t = 0.0
-    while t < L:  # bubbles, more of them where the breath is strong
-        e = breath(t)
-        if r.random() < 14 * e * 0.01:
-            f = r.uniform(170, 420)
-            put(out, [math.sin(2 * math.pi * f * (1 + 0.6 * i / (0.025 * SR)) * i / SR) * math.exp(-i / SR / 0.009)
-                      for i in range(int(0.04 * SR))], t, r.uniform(0.4, 1.0) * e * 2.0)
-        t += 0.01
-    return fade(lowpass(out, 1400), 0.1, 0.2)
+    out = silence(2.2)
+    for start, length, level, rough in [(0.06, 0.94, 0.68, 0.22), (1.12, 1.04, 1.0, 0.61)]:
+        air = highpass(lowpass(noise(length, r), 1380), 310)
+        throat = resonance(air, 514 if start < 1 else 318, 0.006)
+        hiss = resonance(air, 1250 if start < 1 else 880, 0.002)
+        rasp = resonance(air, 209, 0.009)
+        i, phase = 0, 0.0
+        while i < len(air):
+            period = int(SR / r.uniform(21, 46))
+            # Small breaks in the air column. Short, damped pulses keep the source locatable.
+            put(throat, puff(r, 0.028, 460, 0.006), i / SR, rough * r.uniform(0.6, 3.6))
+            for j in range(i, min(len(air), i + period)):
+                phase += math.tau / period
+                env = math.sin(math.pi * j / len(air)) ** 1.9
+                env *= 0.82 + 0.13 * math.sin(j / SR * 32) + 0.1 * math.sin(j / SR * 79)
+                flow = 0.52 * air[j] + 0.32 * hiss[j] + 0.52 * throat[j] + rough * rasp[j]
+                out[int(start * SR) + j] = level * env * flow * (1 + rough * math.sin(phase))
+            i += period
+    return contact(out, 1600, 1.35)
 
 
 def phone_ring_mobile():
@@ -594,13 +660,12 @@ def road_sounds():
     save_db("wind_loop", wind_loop(), -24.0, loop=True, half=True)
     save_db("rev", rev(), KNOCK_DB, half=True)  # as loud as a road sound may be, played in his head at 0 dB
     save_db("indicator", indicator(), -24.0, loop=True)
+    for i in range(4):
+        save_db(f"road_step_{i + 1}", footstep(i + 20, "road"), -19.5, half=True)
+    save_db("car_lock", car_lock(), -19.0)
     save_db("car_door_close", car_door_close(), -17.0)
     save_db("car_door_open", car_door_open(), -23.0)
     save_db("lorry_pass", lorry_pass(), -17.0, half=True)
-    for i in range(4):  # peak-normalised like the flat's footsteps, so they sit at the same level
-        x = normalize(fade(road_step(i + 20), 0.0015, 0.01), 0.7)  # a 1.5 ms fade-in: no step at the first sample
-        save(f"road_step_{i + 1}", x, 0.7)
-        print(f"road_step_{i + 1}: loudest 100 ms {loudest_100ms_db(x):.1f} dBFS")
     # Played in his head at 0 dB, as loud as the pool player at max_db had it (docs/architecture.md, Audio levels).
     save_db("engine_sputter", engine_sputter(), -17.0, half=True)
     save_db("starter_crank", starter_crank(), -19.0, half=True)
@@ -617,7 +682,8 @@ def road_sounds():
 def thump3():
     """The flat's bedroom wall knocking after the road, with the roof's body (thump_roof) and knock3's timing: three
     thumps at 0, 0.38 and 0.74 s in 1.3 s, the second a little softer."""
-    return mix(at(thump_roof(), 0.0, 1.3), at(gain(thump_roof(), 0.9), 0.38, 1.3), at(thump_roof(), 0.74, 1.3))
+    return mix(at(thump_roof(), 0.0, 1.3), at(gain(thump_roof(1360), 0.87), 0.38, 1.3),
+               at(thump_roof(1361), 0.74, 1.3))
 
 
 def intercom_road():
@@ -640,30 +706,52 @@ def bridge_sounds():
     save_db("intercom_road", intercom_road(), -22.0, half=True)
 
 
-def main():
-    knocks = mix(at(knock(1.0, 1.0), 0.0, 1.3), at(knock(0.97, 0.9), 0.38, 1.3), at(knock(1.03, 1.0), 0.74, 1.3))
-    save("knock3", knocks)
-    save("knock1", knock())
+def door_shut(slam):
+    """The tongue skips over the strike plate as the panel meets the frame. A slam shakes the handle."""
+    r = random.Random(1346 if slam else 1345)
+    out = silence(0.79 if slam else 0.39)
+    put(out, latch(1350, 0.71), 0.0, 0.62)
+    put(out, puff(r, 0.34, 390, 0.067 if slam else 0.032), 0.018, 3.9)
+    put(out, modes(0.35, [(89, 0.079, 0.55), (145, 0.049, 0.54), (293, 0.034, 0.25), (578, 0.019, 0.17)]), 0.018)
+    put(out, latch(1351, 0.92), 0.083, 0.86 if slam else 1.15)
+    put(out, latch(1352, 0.52), 0.134, 0.33)
+    if slam:
+        put(out, lowpass(out, 1400), 0.052, 0.48)
+        for t in [0.079, 0.101, 0.14, 0.19]:
+            put(out, tick(r, 0.052, 700, 3900, 0.014), t, 0.34)
+        put(out, puff(r, 0.6, 500, 0.114), 0.081, 1.6)
+    return contact(out, 3400, 2.6 if slam else 1.65)
+
+
+def flat_sounds():
     for i in range(4):
-        save(f"footstep_{i + 1}", footstep(i + 10), 0.7)
-    for _ in range(int(0.9 * SR) + int(0.05 * SR)):  # the synthesised door's draws on rng: every sound after it is unchanged
-        rng.random()
+        save_db(f"footstep_{i + 1}", footstep(10 + i, "tile"), -19.0, half=True)
+        save_db(f"visitor_step_{i + 1}", footstep(14 + i, "visitor"), -18.0, half=True)
+    knocks = silence(1.3)
+    for i, (t, pitch, weight) in enumerate([(0, 1, 1), (0.38, 0.97, 0.89), (0.74, 1.03, 1)]):
+        put(knocks, knock(1355 + i, pitch), t, weight)
+    save_db("knock3", knocks, KNOCK_DB)
+    save_db("knock1", knock(1358, 1.0), KNOCK_DB)
+    save_db("door_close", door_shut(False), -21)
+    save_db("door_slam", door_shut(True), -15)
+    save_db("switch", contact(latch(1347), 4300), -26)
+    save_db("phone_button", contact(latch(1348, 1.46), 3200), -27)
+    save_db("intercom_ring", intercom_ring(), -17)
+
+
+def main():
+    flat_sounds()
+    # Preserve the original seeded noise in the unchanged buzzer, drone and tap. Previous generator
+    # consumed four knuckles, four steps, three door movements and the light switch before the buzzer.
+    for seconds in [0.02] * 4 + [0.16, 0.12] * 4 + [0.9, 0.05, 0.35, 0.04, 0.8, 0.5, 0.03, 0.03]:
+        for _ in range(int(seconds * SR)):
+            rng.random()
     save("door_open", door_open())
-    save("door_close", fade(mix(gain(thud(0.35, 400, 0.05), 2.0), at(thud(0.04, 5000, 0.004), 0.02, 0.35))))
-    slam = mix(gain(thud(0.8, 250, 0.12), 3.0), at(gain(highpass(thud(0.5, 3500, 0.08), 800), 0.6), 0.03, 0.8))
-    save("door_slam", fade(slam), 1.0)
-    save("switch", fade(mix(thud(0.03, 6000, 0.003), at(thud(0.03, 4000, 0.003), 0.012, 0.05))), 0.6)
     buzz = [
         (math.sin(2 * math.pi * 100 * i / SR) + 0.5 * math.sin(2 * math.pi * 200 * i / SR)) * (0.5 + 0.5 * (rng.random() > 0.15))
         for i in range(int(1.5 * SR))
     ]
     save("buzz", fade(buzz, 0.02, 0.1), 0.5)
-    ring = []
-    for burst in range(2):
-        n = int(0.9 * SR)
-        seg = [math.sin(2 * math.pi * (850 if (i // (SR // 20)) % 2 else 1050) * i / SR) for i in range(n)]
-        ring += fade(seg, 0.01, 0.05) + silence(0.25)
-    save("intercom_ring", ring, 0.55)
     drone_len = 12.5
     n = int(drone_len * SR)
     dr = [

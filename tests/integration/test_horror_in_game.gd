@@ -188,11 +188,15 @@ func test_intercom_beat() -> bool:
 	check(not rt.scheduler.is_running(&"phone_ring"), "first the player gets ready for bed")
 	EventBus.object_interacted.emit(&"sink")
 	EventBus.object_interacted.emit(&"bed")
-	await _frames(300)
+	await _frames(255)  # a quarter of a second into the first ring
 	check(rt.scheduler.is_running(&"phone_ring"), "the intercom rings once they lie down")
+	var audio: AudioDirector = main.audio
+	var ringing := func(p: AudioStreamPlayer3D) -> bool: return p.playing and p.stream == AudioDirector.SOUNDS[&"intercom_ring"]
+	check(audio._pool.any(ringing), "he picks up mid-ring")
 	EventBus.object_interacted.emit(&"intercom")
 	await _frames(2)
 	check(not rt.scheduler.is_running(&"phone_ring"), "answering stops it")
+	check(not audio._pool.any(ringing), "the ring clears for Rosnah's first line")
 	await _frames(660)  # 8 s pause, then a 1.6 s knock (history records it when it ends)
 	var knocks := WorldState.event_history.filter(func(e: Dictionary) -> bool: return e["id"] == &"knock_wall")
 	eq(knocks.size(), 1, "then the knocks start")
